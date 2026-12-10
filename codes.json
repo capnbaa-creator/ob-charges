@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "note": "Seed list from the spec. The paper billing sheet is the source of truth: verify every code against it and the CPT 2027 codebook. Entries with an empty code are hidden from the charge buttons until a code is filled in under Settings.",
+  "groups": [
+    { "id": "labor", "label": "Labor management", "onePerDay": true },
+    { "id": "delivery", "label": "Delivery", "onePerDay": false },
+    { "id": "postpartum", "label": "Postpartum, days after delivery", "onePerDay": true },
+    { "id": "discharge", "label": "Discharge", "onePerDay": true },
+    { "id": "other", "label": "Other", "onePerDay": false }
+  ],
+  "codes": [
+    { "code": "59080", "label": "Initial day labor management, straightforward", "button": "Initial day, straightforward", "group": "labor", "common": true },
+    { "code": "59081", "label": "Initial day labor management, complex", "button": "Initial day, complex", "group": "labor", "common": true },
+    { "code": "59082", "label": "Subsequent day labor management, straightforward", "button": "Subsequent day, straightforward", "group": "labor", "common": true },
+    { "code": "59083", "label": "Subsequent day labor management, complex", "button": "Subsequent day, complex", "group": "labor", "common": true },
+    { "code": "59431", "label": "Vaginal delivery, with or without episiotomy", "button": "Vaginal delivery", "group": "delivery", "common": true },
+    { "code": "59432", "label": "Vaginal delivery after previous cesarean", "button": "VBAC", "group": "delivery", "common": true },
+    { "code": "", "label": "Cesarean delivery", "button": "Cesarean", "group": "delivery", "common": true },
+    { "code": "", "label": "3rd/4th-degree laceration repair", "button": "3rd/4th-degree repair", "group": "delivery", "common": false },
+    { "code": "", "label": "Cesarean hysterectomy", "button": "Cesarean hysterectomy", "group": "delivery", "common": false },
+    { "code": "99231", "label": "Subsequent hospital care, level 1", "button": "Level 1", "group": "postpartum", "common": true },
+    { "code": "99232", "label": "Subsequent hospital care, level 2", "button": "Level 2", "group": "postpartum", "common": true },
+    { "code": "99233", "label": "Subsequent hospital care, level 3", "button": "Level 3", "group": "postpartum", "common": true },
+    { "code": "99238", "label": "Hospital discharge day management, 30 min or less", "button": "30 min or less", "group": "discharge", "common": true },
+    { "code": "99239", "label": "Hospital discharge day management, more than 30 min", "button": "More than 30 min", "group": "discharge", "common": true }
+  ]
+}
