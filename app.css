@@ -581,3 +581,45 @@ input[type="date"].control::-webkit-date-and-time-value { text-align: left; }
 body.away #app,
 body.away #overlays,
 body.away #toast { visibility: hidden; }
+
+/* ---------- reference notes under a group of buttons ---------- */
+
+.help {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.help summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.help summary::-webkit-details-marker { display: none; }
+.help summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  margin-right: 4px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg) translate(-2px, -2px);
+}
+.help[open] summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
+.help ul { padding: 0 14px 12px 32px; list-style: disc; }
+.help li + li { margin-top: 5px; }
+
+/* ---------- additions for DOB and the group editor ---------- */
+
+.sheet-dob { font-weight: 600; white-space: nowrap; }
+.row-btn { width: 100%; border: 0; background: none; text-align: left; }
+.control.area { min-height: 150px; font-size: 16px; line-height: 1.4; resize: vertical; }

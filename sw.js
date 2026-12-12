@@ -1,7 +1,7 @@
 // Offline shell. Everything the app needs is cached at install; after that every
 // request is answered from the cache, so nothing leaves the phone.
 // Bump VERSION whenever any file in ASSETS changes, or phones keep the old copy.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = `ob-charges-${VERSION}`;
 const ASSETS = [
   './',

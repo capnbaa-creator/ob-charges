@@ -1,6 +1,9 @@
 import * as db from './db.js';
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
+// Bump together with "version" in codes.json when the starting list changes, so
+// phones that already have a stored list pick up the additions (see upgradeConfig).
+const CONFIG_VERSION = 2;
 const DAY_MS = 86400000;
 const DEFAULTS = { retentionDays: 14, idleMinutes: 5, warnDuplicates: true };
 const PIN_ITERATIONS = 150000;
@@ -18,6 +21,7 @@ const state = {
   failedUnlocks: 0,
   lockedOutUntil: 0,
   freshChargeId: null,
+  closedHelp: [],
 };
 
 /* ---------- small helpers ---------- */
@@ -97,6 +101,44 @@ const fmtTime = (ts) => new Date(ts).toLocaleTimeString(undefined, { hour: 'nume
 const fmtDateTime = (ts) => `${fmtDay(ts)}, ${fmtTime(ts)}`;
 const fmtSheetDate = (s) => { const [y, m, d] = s.split('-'); return `${m}/${d}/${y.slice(2)}`; };
 
+/* Date of birth: typed as digits on the number pad, stored as YYYY-MM-DD. */
+
+const fmtDob = (s) => { const [y, m, d] = s.split('-'); return `${m}/${d}/${y}`; };
+
+// Turns what has been typed so far into MM/DD/YYYY, adding the slashes.
+function formatDobTyping(raw) {
+  const parts = raw.split(/\D+/);
+  let digits = '';
+  parts.forEach((p, i) => {
+    // "3/" typed with a separator means month 03, not the start of "3x".
+    digits += i < parts.length - 1 && i < 2 && p.length === 1 ? `0${p}` : p;
+  });
+  digits = digits.slice(0, 8);
+  let out = digits.slice(0, 2);
+  if (digits.length > 2) out += `/${digits.slice(2, 4)}`;
+  if (digits.length > 4) out += `/${digits.slice(4)}`;
+  return out;
+}
+
+// Returns '' for blank, a YYYY-MM-DD string for a real past date, or null if invalid.
+function parseDob(text) {
+  const digits = text.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length !== 6 && digits.length !== 8) return null;
+  const month = Number(digits.slice(0, 2));
+  const day = Number(digits.slice(2, 4));
+  let year = Number(digits.slice(4));
+  if (digits.length === 6) {
+    const thisYear = new Date().getFullYear();
+    year += Math.floor(thisYear / 100) * 100;
+    if (year > thisYear) year -= 100;
+  }
+  const date = new Date(year, month - 1, day);
+  const real = date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+  if (!real || year < 1900 || date > new Date()) return null;
+  return ymd(date);
+}
+
 function describeDate(s) {
   if (s === todayYmd()) return `Today, ${fmtDate(s)}`;
   if (s === shiftYmd(todayYmd(), -1)) return `Yesterday, ${fmtDate(s)}`;
@@ -117,21 +159,50 @@ function normalizeConfig(raw) {
     const label = str(g?.label, 60);
     if (!id || !label || seen.has(id)) continue;
     seen.add(id);
-    groups.push({ id, label, onePerDay: !!g.onePerDay });
+    // Optional reference note shown under the group's buttons on the patient screen.
+    const items = (Array.isArray(g.help?.items) ? g.help.items : []).map((x) => str(x, 300)).filter(Boolean).slice(0, 12);
+    const help = items.length ? { title: str(g.help.title, 60) || 'Notes', items } : null;
+    groups.push({ id, label, onePerDay: !!g.onePerDay, help });
   }
-  if (!seen.has('other')) groups.push({ id: 'other', label: 'Other', onePerDay: false });
+  if (!seen.has('other')) groups.push({ id: 'other', label: 'Other', onePerDay: false, help: null });
   seen.add('other');
   const codes = raw.codes
     .map((c) => ({
       code: str(c?.code, 12),
       label: str(c?.label, 120),
-      button: str(c?.button, 40),
+      button: str(c?.button, 60),
       group: seen.has(str(c?.group, 40)) ? str(c.group, 40) : 'other',
       common: c?.common !== false,
     }))
     .filter((c) => c.label);
   if (!codes.length) throw new Error('That code list is empty.');
-  return { version: 1, groups, codes };
+  return { version: Math.max(1, Math.floor(Number(raw.version)) || 1), groups, codes };
+}
+
+// Brings a list already stored on a phone up to a newer starting list without
+// discarding the owner's edits: existing codes are kept as they are, codes and
+// groups that are new in the starting list are added, and reference notes are
+// filled in where a group has none.
+const RETIRED_PLACEHOLDERS = new Set(['Cesarean delivery', '3rd/4th-degree laceration repair', 'Cesarean hysterectomy']);
+
+function upgradeConfig(old, seed) {
+  const groups = old.groups.map((g) => {
+    const fresh = seed.groups.find((s) => s.id === g.id);
+    return { ...g, help: g.help || fresh?.help || null };
+  });
+  seed.groups.forEach((s, i) => {
+    if (groups.some((g) => g.id === s.id)) return;
+    const before = i > 0 ? groups.findIndex((g) => g.id === seed.groups[i - 1].id) : -1;
+    groups.splice(before + 1, 0, s);
+  });
+
+  const have = new Set(old.codes.map((c) => c.code).filter(Boolean));
+  const codes = old.codes.filter((c) => c.code || !RETIRED_PLACEHOLDERS.has(c.label));
+  for (const c of seed.codes) if (c.code && !have.has(c.code)) codes.push(c);
+  const rank = new Map(groups.map((g, i) => [g.id, i]));
+  codes.sort((a, b) => (rank.get(a.group) ?? 99) - (rank.get(b.group) ?? 99));
+
+  return { version: seed.version, groups, codes };
 }
 
 async function loadSeedConfig() {
@@ -512,7 +583,7 @@ async function viewHome() {
           return h('li', null, h('a', { class: 'row', href: `#/p/${p.id}` },
             h('span', { class: 'row-main' },
               h('span', { class: 'row-title' }, p.name),
-              p.mrn && h('span', { class: 'row-sub' }, p.mrn)),
+              patientDetail(p) && h('span', { class: 'row-sub' }, patientDetail(p))),
             h('span', { class: `count${n ? '' : ' zero'}` }, n ? plural(n, 'charge') : 'No charges'),
             icon('chevron')));
         }))
@@ -529,12 +600,31 @@ async function viewHome() {
 
 function patientInputs(patient = {}) {
   const common = { class: 'control', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' };
+  const dob = h('input', {
+    type: 'text', ...common, inputMode: 'numeric', pattern: '[0-9/]*', placeholder: 'MM/DD/YYYY',
+    value: patient.dob ? fmtDob(patient.dob) : '', maxLength: 10, enterKeyHint: 'next',
+    oninput: () => { dob.value = formatDobTyping(dob.value); },
+  });
   return {
     name: h('input', { type: 'text', ...common, autocapitalize: 'words', value: patient.name || '', maxLength: 80, enterKeyHint: 'next' }),
+    dob,
     mrn: h('input', { type: 'text', ...common, autocapitalize: 'characters', value: patient.mrn || '', maxLength: 40, enterKeyHint: 'done' }),
     note: h('input', { type: 'text', ...common, value: patient.note || '', maxLength: 120, enterKeyHint: 'done' }),
   };
 }
+
+// Reads the patient form. Returns the values to save, or sets the error text,
+// focuses the field at fault and returns null.
+function readPatientInputs(f, error) {
+  const name = f.name.value.trim();
+  if (!name) { error.textContent = 'Enter a name.'; f.name.focus(); return null; }
+  const dob = parseDob(f.dob.value);
+  if (dob === null) { error.textContent = 'Enter the date of birth as MM/DD/YYYY, or leave it blank.'; f.dob.focus(); return null; }
+  return { name, dob, mrn: f.mrn.value.trim(), note: f.note.value.trim() };
+}
+
+// One line of identifiers under or beside a patient's name.
+const patientDetail = (p) => [p.dob && `DOB ${fmtDob(p.dob)}`, p.mrn].filter(Boolean).join(' · ');
 
 async function viewAdd() {
   const open = await getOpenShift();
@@ -546,13 +636,14 @@ async function viewAdd() {
     class: 'form',
     onsubmit: async (e) => {
       e.preventDefault();
-      const name = f.name.value.trim();
-      if (!name) { error.textContent = 'Enter a name.'; f.name.focus(); return; }
-      await db.put('patients', { id: uid(), shiftId: open.id, name, mrn: f.mrn.value.trim(), note: f.note.value.trim(), createdAt: Date.now() });
+      const values = readPatientInputs(f, error);
+      if (!values) return;
+      await db.put('patients', { id: uid(), shiftId: open.id, ...values, createdAt: Date.now() });
       go('/');
     },
   },
   field('Name', f.name),
+  field('Date of birth', f.dob),
   field('MRN or room', f.mrn),
   field('Note', f.note, 'Optional. Keep it to what the billing sheet needs.'),
   error,
@@ -570,14 +661,15 @@ function openEditPatient(patient, backPath) {
         class: 'form',
         onsubmit: async (e) => {
           e.preventDefault();
-          const name = f.name.value.trim();
-          if (!name) { error.textContent = 'Enter a name.'; return; }
-          await db.put('patients', { ...patient, name, mrn: f.mrn.value.trim(), note: f.note.value.trim() });
+          const values = readPatientInputs(f, error);
+          if (!values) return;
+          await db.put('patients', { ...patient, ...values });
           close();
           render();
         },
       },
       field('Name', f.name),
+      field('Date of birth', f.dob),
       field('MRN or room', f.mrn),
       field('Note', f.note),
       error,
@@ -601,6 +693,21 @@ function openEditPatient(patient, backPath) {
 
 /* ---------- patient screen ---------- */
 
+// Reference note under a group's buttons (for example the criteria for
+// "straightforward"). It starts open; closing it is remembered on this phone.
+function helpNote(group) {
+  const details = h('details', { class: 'help', open: !state.closedHelp.includes(group.id) },
+    h('summary', null, group.help.title),
+    h('ul', null, group.help.items.map((item) => h('li', null, item))));
+  details.addEventListener('toggle', () => {
+    const closed = state.closedHelp.filter((id) => id !== group.id);
+    if (!details.open) closed.push(group.id);
+    state.closedHelp = closed;
+    db.kvSet('closedHelp', closed);
+  });
+  return details;
+}
+
 async function viewPatient({ id }) {
   const patient = await db.get('patients', id);
   if (!patient) return viewMessage('Patient', 'That patient is no longer on this phone.');
@@ -622,7 +729,8 @@ async function viewPatient({ id }) {
           onLong: () => openChargeSheet(patient, def),
         });
         return el;
-      }))));
+      })),
+      group.help && helpNote(group)));
 
   const byDate = new Map();
   for (const c of charges) {
@@ -648,7 +756,7 @@ async function viewPatient({ id }) {
   return h('main', { class: 'screen' },
     topbar({
       title: patient.name,
-      sub: [patient.mrn, patient.note].filter(Boolean).join(' · '),
+      sub: [patientDetail(patient), patient.note].filter(Boolean).join(' · '),
       back: backPath,
       actions: iconButton('edit', 'Edit patient', () => openEditPatient(patient, backPath)),
     }),
@@ -752,6 +860,7 @@ async function viewSheet({ id }) {
         h('th', { colSpan: 4, scope: 'rowgroup' },
           h('a', { href: `#/p/${p.id}` },
             h('span', { class: 'sheet-name' }, p.name),
+            p.dob && h('span', { class: 'sheet-dob' }, `DOB ${fmtDob(p.dob)}`),
             p.mrn && h('span', { class: 'sheet-mrn' }, p.mrn)))),
       rows.map((c) => {
         const box = h('input', {
@@ -870,7 +979,8 @@ async function viewSettings() {
           ok: 'Replace',
         });
         if (!ok) return;
-        await saveConfig(next);
+        // Stamp it current so the next launch does not merge the starting list back in.
+        await saveConfig({ ...next, version: CONFIG_VERSION });
         toast('Code list imported');
         render();
       } catch (err) {
@@ -928,6 +1038,16 @@ async function viewSettings() {
             render();
           } catch (err) { toast(err.message); }
         }, 'link')),
+
+      h('section', { class: 'block' },
+        h('h2', { class: 'block-title' }, 'Groups and reference notes'),
+        h('p', { class: 'hint' }, 'A note appears under its group’s buttons on the patient screen. Tap a group to edit its name or note.'),
+        h('ul', { class: 'list' }, cfg.groups.map((g, i) => h('li', null,
+          h('button', { type: 'button', class: 'row row-btn', onclick: () => openGroupEditor(i) },
+            h('span', { class: 'row-main' },
+              h('span', { class: 'row-title' }, g.label),
+              h('span', { class: 'row-sub' }, g.help ? `Note: ${g.help.title}` : 'No note')),
+            icon('chevron')))))),
 
       h('section', { class: 'block' },
         h('h2', { class: 'block-title' }, 'Charge entry'),
@@ -991,7 +1111,7 @@ function openCodeEditor(index) {
     const text = { class: 'control', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' };
     const code = h('input', { type: 'text', ...text, autocapitalize: 'characters', value: existing?.code || '', maxLength: 12 });
     const label = h('input', { type: 'text', ...text, value: existing?.label || '', maxLength: 120 });
-    const btn = h('input', { type: 'text', ...text, value: existing?.button || '', maxLength: 40 });
+    const btn = h('input', { type: 'text', ...text, value: existing?.button || '', maxLength: 60 });
     const group = h('select', { class: 'control' }, cfg.groups.map((g) => h('option', { value: g.id }, g.label)));
     group.value = existing?.group || 'other';
     const common = h('input', { type: 'checkbox', checked: existing ? existing.common : true });
@@ -1023,6 +1143,39 @@ function openCodeEditor(index) {
         close();
         render();
       }, 'link danger'),
+    ];
+  });
+}
+
+function openGroupEditor(index) {
+  const cfg = state.config;
+  const group = cfg.groups[index];
+  openModal((close) => {
+    const text = { class: 'control', autocomplete: 'off', spellcheck: 'false' };
+    const label = h('input', { type: 'text', ...text, value: group.label, maxLength: 60 });
+    const title = h('input', { type: 'text', ...text, value: group.help?.title || '', maxLength: 60 });
+    const items = h('textarea', { ...text, class: 'control area', rows: 7, value: (group.help?.items || []).join('\n') });
+    const error = h('p', { class: 'form-error', role: 'alert' });
+    return [
+      h('h2', null, 'Edit group'),
+      h('form', {
+        class: 'form',
+        onsubmit: async (e) => {
+          e.preventDefault();
+          if (!label.value.trim()) { error.textContent = 'Enter a name for the group.'; return; }
+          const lines = items.value.split('\n').map((s) => s.trim().slice(0, 300)).filter(Boolean).slice(0, 12);
+          const help = lines.length ? { title: title.value.trim() || 'Notes', items: lines } : null;
+          const groups = cfg.groups.map((g, i) => (i === index ? { ...g, label: label.value.trim(), help } : g));
+          await saveConfig({ ...cfg, groups });
+          close();
+          render();
+        },
+      },
+      field('Group name', label),
+      field('Note heading', title),
+      field('Note lines', items, 'One point per line. Leave empty for no note.'),
+      error,
+      h('div', { class: 'btn-row' }, button('Cancel', close), h('button', { type: 'submit', class: 'btn primary' }, 'Save'))),
     ];
   });
 }
@@ -1197,10 +1350,22 @@ async function init() {
       db.kvGet('pin', null),
     ]);
     state.settings = { retentionDays, idleMinutes, warnDuplicates };
+    state.closedHelp = await db.kvGet('closedHelp', []);
     state.pin = pin;
     state.locked = !!pin;
-    if (config) state.config = config;
-    else await saveConfig(await loadSeedConfig());
+    if (!config) {
+      await saveConfig(await loadSeedConfig());
+    } else {
+      state.config = config;
+      if ((config.version || 1) < CONFIG_VERSION) {
+        // The starting list has grown since this phone stored its copy.
+        try {
+          await saveConfig(upgradeConfig(config, await loadSeedConfig()));
+        } catch (err) {
+          console.warn('Code list not upgraded:', err);
+        }
+      }
+    }
   } catch (err) {
     console.error(err);
     appEl.replaceChildren(viewMessage('OB Charges', `The app could not start: ${err?.message || err}`, null));
@@ -1252,6 +1417,14 @@ async function init() {
   window.addEventListener('hashchange', () => { closeOverlays(); hideToast(); render(); });
 
   if ('serviceWorker' in navigator) {
+    // When a newer version of the app takes over, switch to it straight away
+    // unless that would throw away a half-filled form.
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController) return;
+      if (overlaysEl.children.length || parseRoute().name === 'add') toast('App updated. Close and reopen it to finish.');
+      else location.reload();
+    });
     navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('Offline copy not installed:', err));
   }
   render();
