@@ -63,5 +63,5 @@ Then open `http://localhost:8123/`.
 ## Still open from the spec
 
 - The sheet view is ordered patient (in the order added), then date of service, then code order from Settings. Re-order it in `viewSheet` in `app.js` once the paper sheet is scanned.
-- The delivery and procedure codes (59502, 59503, 59433, 59434, 59504, 59300, 59414, 59623, 59160, 59350) were entered as supplied by the practice. The postpartum level note is worded from the standard hospital E/M levels and should be checked against the CPT 2027 codebook.
+- The delivery and procedure codes (59502, 59503, 59433, 59434, 59504, 59300, 59414, 59623, 59160, 59350) and the consult codes (99252 to 99255) were entered as supplied by the practice. The postpartum level note is worded from the standard hospital E/M levels and should be checked against the CPT 2027 codebook.
 - Every seed code should be checked against the billing sheet and the CPT 2027 codebook before first use.

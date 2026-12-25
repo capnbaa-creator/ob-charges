@@ -623,3 +623,4 @@ body.away #toast { visibility: hidden; }
 .sheet-dob { font-weight: 600; white-space: nowrap; }
 .row-btn { width: 100%; border: 0; background: none; text-align: left; }
 .control.area { min-height: 150px; font-size: 16px; line-height: 1.4; resize: vertical; }
+.sheet-note { flex-basis: 100%; font-weight: 400; overflow-wrap: anywhere; }

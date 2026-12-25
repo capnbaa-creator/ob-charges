@@ -1,9 +1,9 @@
 import * as db from './db.js';
 
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 // Bump together with "version" in codes.json when the starting list changes, so
 // phones that already have a stored list pick up the additions (see upgradeConfig).
-const CONFIG_VERSION = 2;
+const CONFIG_VERSION = 3;
 const DAY_MS = 86400000;
 const DEFAULTS = { retentionDays: 14, idleMinutes: 5, warnDuplicates: true };
 const PIN_ITERATIONS = 150000;
@@ -645,7 +645,7 @@ async function viewAdd() {
   field('Name', f.name),
   field('Date of birth', f.dob),
   field('MRN or room', f.mrn),
-  field('Note', f.note, 'Optional. Keep it to what the billing sheet needs.'),
+  field('Note', f.note, 'Optional, for example the diagnosis. Shown on the sheet view.'),
   error,
   h('button', { type: 'submit', class: 'btn primary big' }, 'Save patient'));
   return h('main', { class: 'screen' }, topbar({ title: 'Add patient', back: '/' }), h('div', { class: 'content' }, form));
@@ -861,7 +861,8 @@ async function viewSheet({ id }) {
           h('a', { href: `#/p/${p.id}` },
             h('span', { class: 'sheet-name' }, p.name),
             p.dob && h('span', { class: 'sheet-dob' }, `DOB ${fmtDob(p.dob)}`),
-            p.mrn && h('span', { class: 'sheet-mrn' }, p.mrn)))),
+            p.mrn && h('span', { class: 'sheet-mrn' }, p.mrn),
+            p.note && h('span', { class: 'sheet-note' }, p.note)))),
       rows.map((c) => {
         const box = h('input', {
           type: 'checkbox',

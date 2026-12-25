@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "note": "Starting list. The paper billing sheet is the source of truth: verify every code against it and the CPT 2027 codebook. When this list changes, raise \"version\" here and CONFIG_VERSION in app.js together so installed phones pick up the additions.",
   "groups": [
     {
@@ -33,6 +33,7 @@
       }
     },
     { "id": "discharge", "label": "Discharge", "onePerDay": true },
+    { "id": "consults", "label": "Consults", "onePerDay": true },
     { "id": "other", "label": "Other", "onePerDay": false }
   ],
   "codes": [
@@ -60,6 +61,11 @@
     { "code": "99233", "label": "Subsequent hospital care, level 3", "button": "Level 3", "group": "postpartum", "common": true },
 
     { "code": "99238", "label": "Hospital discharge day management, 30 min or less", "button": "30 min or less", "group": "discharge", "common": true },
-    { "code": "99239", "label": "Hospital discharge day management, more than 30 min", "button": "More than 30 min", "group": "discharge", "common": true }
+    { "code": "99239", "label": "Hospital discharge day management, more than 30 min", "button": "More than 30 min", "group": "discharge", "common": true },
+
+    { "code": "99252", "label": "Consult, minimal complexity", "button": "Minimal complexity", "group": "consults", "common": true },
+    { "code": "99253", "label": "Consult, low complexity", "button": "Low complexity", "group": "consults", "common": true },
+    { "code": "99254", "label": "Consult, moderate complexity", "button": "Moderate complexity", "group": "consults", "common": true },
+    { "code": "99255", "label": "Consult, high complexity", "button": "High complexity", "group": "consults", "common": true }
   ]
 }
