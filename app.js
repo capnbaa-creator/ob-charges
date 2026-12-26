@@ -1,9 +1,9 @@
 import * as db from './db.js';
 
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 // Bump together with "version" in codes.json when the starting list changes, so
 // phones that already have a stored list pick up the additions (see upgradeConfig).
-const CONFIG_VERSION = 3;
+const CONFIG_VERSION = 4;
 const DAY_MS = 86400000;
 const DEFAULTS = { retentionDays: 14, idleMinutes: 5, warnDuplicates: true };
 const PIN_ITERATIONS = 150000;

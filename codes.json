@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "note": "Starting list. The paper billing sheet is the source of truth: verify every code against it and the CPT 2027 codebook. When this list changes, raise \"version\" here and CONFIG_VERSION in app.js together so installed phones pick up the additions.",
   "groups": [
     {
@@ -34,6 +34,7 @@
     },
     { "id": "discharge", "label": "Discharge", "onePerDay": true },
     { "id": "consults", "label": "Consults", "onePerDay": true },
+    { "id": "obed", "label": "OBED assessments", "onePerDay": true },
     { "id": "other", "label": "Other", "onePerDay": false }
   ],
   "codes": [
@@ -66,6 +67,11 @@
     { "code": "99252", "label": "Consult, minimal complexity", "button": "Minimal complexity", "group": "consults", "common": true },
     { "code": "99253", "label": "Consult, low complexity", "button": "Low complexity", "group": "consults", "common": true },
     { "code": "99254", "label": "Consult, moderate complexity", "button": "Moderate complexity", "group": "consults", "common": true },
-    { "code": "99255", "label": "Consult, high complexity", "button": "High complexity", "group": "consults", "common": true }
+    { "code": "99255", "label": "Consult, high complexity", "button": "High complexity", "group": "consults", "common": true },
+
+    { "code": "99282", "label": "OBED assessment, minimal complexity", "button": "Minimal complexity", "group": "obed", "common": true },
+    { "code": "99283", "label": "OBED assessment, low complexity", "button": "Low complexity", "group": "obed", "common": true },
+    { "code": "99284", "label": "OBED assessment, moderate complexity", "button": "Moderate complexity", "group": "obed", "common": true },
+    { "code": "99285", "label": "OBED assessment, high complexity", "button": "High complexity", "group": "obed", "common": true }
   ]
 }
